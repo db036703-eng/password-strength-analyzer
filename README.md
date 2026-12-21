@@ -13,23 +13,30 @@ An educational, local-use Flask web application that evaluates password strength
 
 ## Features
 
-- **Transparent Password Strength Analysis**
-  - Evaluates password length (with milestones at 8, 12, and 16+ characters).
-  - Checks uppercase letters, lowercase letters, digits, and special characters.
-  - Detects repeated identical characters (`aaa`), repeated chunks (`Zx9!Zx9!`), periodic cycles (`aB1!aB1!...`), alphabetical/numeric sequences (`abc`, `123`, `987`), QWERTY keyboard walks (`qwerty`, `asdfgh`), 4-digit year tokens, and control/invisible formatting characters.
-  - Checks against a curated local dictionary (`app/common_passwords.txt`) including exact, NFKD diacritic-folded, leetspeak (`P@ssw0rd!`), reversed (`drowssap`), spaced/separator-stripped (`p a s s w o r d`), prefix/suffix (`Summer2024!`), and embedded common-word matches.
-  - Applies hard security caps and coverage-based entropy limits so character variety or repetition alone cannot mask weak patterns.
-  - Displays a 0–100 score mapped to **Very Weak**, **Weak**, **Moderate**, **Strong**, or **Very Strong**, with an itemized score breakdown and illustrative crack-time estimate.
-- **Live Strength Meter**
-  - Updates dynamically via debounced, abortable local API requests.
-  - Shows a 10-point security requirements checklist, pattern findings, and prioritized recommendations.
-- **Secure Password Generator**
-  - Uses Python's `secrets` module (OS CSPRNG) with uniform rejection sampling over the combined pool so valid passwords matching selected character classes have no class or slot bias.
-  - Configurable length (`8–128` characters) and toggles for uppercase, lowercase, numbers, symbols, and excluding ambiguous characters (`O, 0, l, 1, I, |`).
-  - Guarantees at least one character from every selected class, with one-click **Mask/Reveal**, **Copy**, and **Analyze** controls.
-- **Matte Graphite Interface**
-  - Flat dark matte theme with muted sage-green accents, responsive on desktop and mobile, and zero external CDN requests.
-  - Show/hide password toggle, copy button, clear button (`Esc`), and concise educational notes on variety vs. security, length/passphrases, password uniqueness (never reusing passwords across accounts), and credential storage.
+### Transparent Password Strength Analysis
+
+- Evaluates password length (with milestones at 8, 12, and 16+ characters).
+- Checks uppercase letters, lowercase letters, digits, and special characters.
+- Detects repeated identical characters (`aaa`), repeated chunks (`Zx9!Zx9!`), periodic cycles (`aB1!aB1!...`), alphabetical/numeric sequences (`abc`, `123`, `987`), QWERTY keyboard walks (`qwerty`, `asdfgh`), 4-digit year tokens, and control/invisible formatting characters.
+- Checks against a curated local dictionary (`app/common_passwords.txt`) including exact, NFKD diacritic-folded, leetspeak (`P@ssw0rd!`), reversed (`drowssap`), spaced/separator-stripped (`p a s s w o r d`), prefix/suffix (`Summer2024!`), and embedded common-word matches.
+- Applies hard security caps and coverage-based entropy limits so character variety or repetition alone cannot mask weak patterns.
+- Displays a 0–100 score mapped to **Very Weak**, **Weak**, **Moderate**, **Strong**, or **Very Strong**, with an itemized score breakdown and illustrative crack-time estimate.
+
+### Live Strength Meter
+
+- Updates dynamically via debounced, abortable local API requests.
+- Shows a 10-point security requirements checklist, pattern findings, and prioritized recommendations.
+
+### Secure Password Generator
+
+- Uses Python's `secrets` module (OS CSPRNG) with uniform rejection sampling over the combined pool so valid passwords matching selected character classes have no class or slot bias.
+- Configurable length (`8–128` characters) and toggles for uppercase, lowercase, numbers, symbols, and excluding ambiguous characters (`O, 0, l, 1, I, |`).
+- Guarantees at least one character from every selected class, with one-click **Mask/Reveal**, **Copy**, and **Analyze** controls.
+
+### Matte Graphite Interface
+
+- Flat dark matte theme with muted sage-green accents, responsive on desktop and mobile, and zero external CDN requests.
+- Show/hide password toggle, copy button, clear button (`Esc`), and concise educational notes on variety vs. security, length/passphrases, password uniqueness (never reusing passwords across accounts), and credential storage.
 
 ---
 
@@ -91,13 +98,15 @@ password-strength-analyzer/
 ## Installation & Running Locally
 
 ### Prerequisites
+
 - Python 3.10+ (tested on Python 3.12.10)
+- Git
 
 ### Windows (PowerShell)
 
 ```powershell
 # 1. Clone the repository
-git clone https://github.com/<your-username>/password-strength-analyzer.git
+git clone https://github.com/db036703-eng/password-strength-analyzer.git
 cd password-strength-analyzer
 
 # 2. Create and activate a virtual environment
@@ -114,10 +123,12 @@ python run.py
 ### macOS / Linux
 
 ```bash
-git clone https://github.com/<your-username>/password-strength-analyzer.git
+git clone https://github.com/db036703-eng/password-strength-analyzer.git
 cd password-strength-analyzer
+
 python3 -m venv .venv
 source .venv/bin/activate
+
 pip install -r requirements.txt
 python run.py
 ```
@@ -125,6 +136,7 @@ python run.py
 Open **http://127.0.0.1:5000** in your browser.
 
 Optional environment variables:
+
 - `FLASK_HOST` (default `127.0.0.1`)
 - `FLASK_PORT` (default `5000`, valid range `1–65535`)
 - `FLASK_DEBUG` (default `false`; refused on non-loopback hosts)
@@ -148,7 +160,10 @@ Optional environment variables:
 python -m unittest discover -s tests -v
 ```
 
-Latest result: **37 tests passed** (`OK`, `0.395s`), covering:
+Latest result: **37 tests passed** (`OK`, 0.440s).
+
+The test suite covers:
+
 - Empty, whitespace-only, short, long, common, leetspeak, NFKD diacritic, reversed, spaced, repeated-character, repeated-chunk, periodic-cycle, sequential, keyboard-walk, control/invisible-character, passphrase, and randomly generated passwords.
 - Generator class guarantees, length boundaries, ambiguous-character exclusion, uniform distribution/slot-independence checks, and invalid input handling.
 - Strict JSON parsing (deep nesting `RecursionError`, `NaN`/`Infinity`, duplicate keys, invalid UTF-8), payload limits, API error handlers (`400`, `404`, `405`, `413`, `415`), security headers/CSP, port validation, no browser storage usage, and no password logging or persistence.
@@ -157,21 +172,17 @@ Latest result: **37 tests passed** (`OK`, `0.395s`), covering:
 
 ## Screenshots
 
-To add screenshots to this README:
+### Dashboard
 
-1. Start the app (`python run.py`) and open `http://127.0.0.1:5000`.
-2. Create a `docs/screenshots/` folder in the repository.
-3. Capture PNG screenshots using **fake/sample passwords only** (never real credentials):
-   - `docs/screenshots/dashboard-desktop.png` — Main desktop view showing the strength meter, checklist, and score breakdown.
-   - `docs/screenshots/generator.png` — Password generator panel.
-   - `docs/screenshots/mobile.png` — Responsive mobile view (via browser DevTools device toolbar).
-4. Embed them here:
+![SentinelKey Dashboard](docs/screenshots/dashboard.png)
 
-```markdown
-![Desktop Dashboard](docs/screenshots/dashboard-desktop.png)
+### Password Analysis
+
+![Password Analysis](docs/screenshots/analysis.png)
+
+### Password Generator
+
 ![Password Generator](docs/screenshots/generator.png)
-![Mobile View](docs/screenshots/mobile.png)
-```
 
 ---
 
