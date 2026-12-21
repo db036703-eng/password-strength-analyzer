@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>SentinelKey — Password Strength Analyzer</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2356a37b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z'/%3E%3Cpath d='m9 12 2 2 4-4'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <h1 class="brand-title">SentinelKey</h1>
+          <span class="brand-subtitle">Password Strength Analyzer</span>
+        </div>
+      </div>
+
+      <p class="status-line" aria-label="Privacy guarantees">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>LOCAL ONLY</span>
+        <span class="sep" aria-hidden="true">/</span>
+        <span>NO STORAGE</span>
+        <span class="sep" aria-hidden="true">/</span>
+        <span>NO LOGS</span>
+      </p>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Primary Analyzer Panel -->
+    <section class="panel" aria-labelledby="analyzer-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="analyzer-heading" class="panel-title">Password Evaluator</h2>
+          <p class="panel-subtitle">
+            Checked in memory against length, patterns, and {{ dictionary_size }} common weak passwords.
+          </p>
+        </div>
+        <span id="rating-badge" class="rating-tag" data-tier="idle">Idle</span>
+      </div>
+
+      <div class="input-row">
+        <label class="sr-only" for="password-input">Password to evaluate</label>
+        <div class="input-shell">
+          <input
+            type="password"
+            id="password-input"
+            class="password-input"
+            placeholder="Enter a password to evaluate..."
+            autocomplete="new-password"
+            autocapitalize="off"
+            autocorrect="off"
+            spellcheck="false"
+            maxlength="{{ max_password_length }}"
+            data-lpignore="true"
+            data-1p-ignore="true"
+          />
+          <div class="input-actions">
+            <button
+              type="button"
+              id="toggle-visibility"
+              class="icon-btn"
+              aria-label="Show password"
+              aria-pressed="false"
+              title="Show / Hide"
+            >
+              <svg class="icon-eye" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+              <svg class="icon-eye-off hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                <line x1="1" y1="1" x2="23" y2="23" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="copy-input"
+              class="icon-btn"
+              aria-label="Copy entered password"
+              title="Copy"
+              disabled
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              id="clear-input"
+              class="icon-btn"
+              aria-label="Clear password input"
+              title="Clear (Esc)"
+              disabled
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="analyzer-error" class="notice notice-error hidden" role="alert"></div>
+
+      <!-- Single Matte Strength Bar -->
+      <div class="meter-block" aria-live="polite">
+        <div class="meter-meta">
+          <span class="field-label">Score</span>
+          <span class="meter-score"><strong id="score-value">0</strong> / 100</span>
+        </div>
+
+        <progress id="score-progress" class="meter-progress" max="100" value="0" data-tier="idle">0%</progress>
+
+        <div class="meter-scale" aria-hidden="true">
+          <span>Very Weak</span>
+          <span>Weak</span>
+          <span>Moderate</span>
+          <span>Strong</span>
+          <span>Very Strong</span>
+        </div>
+      </div>
+
+      <!-- Hairline-divided Metrics Strip -->
+      <div class="metrics-strip">
+        <div class="metric-cell">
+          <span class="field-label">Length</span>
+          <span id="metric-length" class="metric-value">0 chars</span>
+          <span id="metric-unique" class="metric-sub">0 unique</span>
+        </div>
+        <div class="metric-cell">
+          <span class="field-label">Effective Entropy</span>
+          <span id="metric-entropy" class="metric-value">0.0 bits</span>
+          <span id="metric-raw-entropy" class="metric-sub">Pool: 0.0 bits</span>
+        </div>
+        <div class="metric-cell">
+          <span class="field-label">Est. Crack Time</span>
+          <span id="metric-crack-time" class="metric-value">—</span>
+          <span class="metric-sub">Fast hash (~10B/s)</span>
+        </div>
+        <div class="metric-cell">
+          <span class="field-label">Composition</span>
+          <span id="metric-classes" class="metric-value">0 / 4 classes</span>
+          <span id="metric-counts" class="metric-sub">U:0 · L:0 · N:0 · S:0</span>
+        </div>
+      </div>
+
+      <div id="variety-warning" class="notice notice-warning hidden" role="status">
+        <strong>Note:</strong> All 4 character classes are present, yet predictable patterns or short length keep this
+        password weak. Character variety alone does not guarantee security.
+      </div>
+    </section>
+
+    <!-- Analytical Two-Column Layout -->
+    <div class="analysis-grid">
+      <div class="stack-col">
+        <section class="panel" aria-labelledby="checklist-heading">
+          <div class="panel-header compact">
+            <h2 id="checklist-heading" class="panel-title">Requirements</h2>
+            <span id="checklist-summary" class="meta-mono">0 / 10 met</span>
+          </div>
+          <ul id="checklist-list" class="checklist">
+            <li data-check="min_length_8" data-state="idle">
+              <span class="check-mark" aria-hidden="true"></span>
+              <span>At least 8 characters</span>
+            </li>
+            <li data-check="recommended_length_12" data-state="idle">
+              <span class="check-mark" aria-hidden="true"></span>
+              <span>Recommended 12+ characters</span>
+            </li>
+            <li data-check="strong_length_16" data-state="idle">
+              <span class="check-mark" aria-hidden="true"></span>
+              <span>Strong length (16+ characters)</span>
+            </li>
+            <li data-check="has_uppercase" data-state="idle">
+              <span class="check-mark" aria-hidden="true"></span>
+              <span>Uppercase letters (A–Z)</span>
+            </li>
+            <li data-check="has_lowercase" data-state="idle">
+              <span class="check-mark" aria-hidden="true"></span>
+              <span>Lowercase letters (a–z)</span>
+            </li>
+            <li data-check="has_numbers" data-state="idle">
+              <span class="check-mark" aria-hidden="true"></span>
+              <span>Numbers (0–9)</span>
+            </li>
+            <li data-check="has_symbols" data-state="idle">
+              <span class="check-mark" aria-hidden="true"></span>
+              <span>Special characters / symbols</span>
+            </li>
+            <li data-check="no_repeated_patterns" data-state="idle">
+              <span class="check-mark" aria-hidden="true"></span>
+              <span>No repeated characters or blocks</span>
+            </li>
+            <li data-check="no_common_patterns" data-state="idle">
+              <span class="check-mark" aria-hidden="true"></span>
+              <span>No sequences or keyboard walks</span>
+            </li>
+            <li data-check="not_common_password" data-state="idle">
+              <span class="check-mark" aria-hidden="true"></span>
+              <span>Not in local common-password list</span>
+            </li>
+          </ul>
+        </section>
+
+        <section class="panel" aria-labelledby="patterns-heading">
+          <div class="panel-header compact">
+            <h2 id="patterns-heading" class="panel-title">Pattern Findings</h2>
+            <span id="pattern-count" class="meta-mono">0 flags</span>
+          </div>
+          <div id="patterns-container" class="ledger-list">
+            <p class="empty-state">Enter a password above to scan for repeats, sequences, keyboard walks, and common substitutions.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="stack-col">
+        <section class="panel" aria-labelledby="suggestions-heading">
+          <div class="panel-header compact">
+            <h2 id="suggestions-heading" class="panel-title">Recommendations</h2>
+          </div>
+          <ul id="suggestions-list" class="suggestions-list">
+            <li>Enter a password or generate a random one to evaluate its strength.</li>
+            <li>Aim for at least 12–16 characters using random characters or a unique multi-word passphrase.</li>
+          </ul>
+        </section>
+
+        <section class="panel" aria-labelledby="breakdown-heading">
+          <div class="panel-header compact">
+            <h2 id="breakdown-heading" class="panel-title">Score Breakdown</h2>
+            <span class="meta-mono">0–100 scale</span>
+          </div>
+          <div id="breakdown-container" class="ledger-list">
+            <p class="empty-state">Points awarded and deducted appear here so the calculation stays transparent.</p>
+          </div>
+          <p class="fine-note">
+            Hard caps apply to common passwords, leetspeak variants, short lengths (&lt; 8 chars), and whitespace-only input.
+          </p>
+        </section>
+      </div>
+    </div>
+
+    <!-- Secure Password Generator -->
+    <section class="panel" aria-labelledby="generator-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="generator-heading" class="panel-title">Password Generator</h2>
+          <p class="panel-subtitle">
+            Cryptographically random via Python's <code>secrets</code> module (OS CSPRNG). Every selected class is guaranteed.
+          </p>
+        </div>
+        <span class="meta-mono">CSPRNG · secrets</span>
+      </div>
+
+      <div class="generator-output-row">
+        <label class="sr-only" for="generated-password">Generated password</label>
+        <input
+          type="text"
+          id="generated-password"
+          class="password-input mono-output"
+          readonly
+          placeholder="Click Generate to create a password"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <div class="generator-output-actions">
+          <button type="button" id="toggle-generated-mask" class="btn btn-secondary" aria-pressed="false">
+            Mask
+          </button>
+          <button type="button" id="copy-generated" class="btn btn-secondary" disabled>
+            Copy
+          </button>
+          <button type="button" id="use-generated" class="btn btn-secondary" disabled>
+            Analyze
+          </button>
+          <button type="button" id="generate-btn" class="btn btn-primary">
+            Generate
+          </button>
+        </div>
+      </div>
+
+      <div id="generator-feedback" class="generator-feedback hidden" aria-live="polite">
+        <span id="generator-rating" class="rating-tag" data-tier="idle">—</span>
+        <span id="generator-meta" class="metric-sub"></span>
+      </div>
+      <div id="generator-error" class="notice notice-error hidden" role="alert"></div>
+
+      <div class="generator-controls">
+        <div class="length-control">
+          <div class="length-header">
+            <label for="gen-length" class="field-label">Length</label>
+            <span id="gen-length-value" class="meta-mono length-val">{{ default_generated_length }}</span>
+          </div>
+          <input
+            type="range"
+            id="gen-length"
+            min="{{ min_generated_length }}"
+            max="{{ max_generated_length }}"
+            value="{{ default_generated_length }}"
+            step="1"
+          />
+          <div class="range-marks" aria-hidden="true">
+            <span>{{ min_generated_length }}</span>
+            <span>16</span>
+            <span>32</span>
+            <span>64</span>
+            <span>{{ max_generated_length }}</span>
+          </div>
+        </div>
+
+        <div class="options-grid" role="group" aria-label="Character options">
+          <label class="toggle-option">
+            <input type="checkbox" id="opt-uppercase" checked />
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text">
+              <strong>Uppercase</strong>
+              <small>A–Z</small>
+            </span>
+          </label>
+
+          <label class="toggle-option">
+            <input type="checkbox" id="opt-lowercase" checked />
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text">
+              <strong>Lowercase</strong>
+              <small>a–z</small>
+            </span>
+          </label>
+
+          <label class="toggle-option">
+            <input type="checkbox" id="opt-numbers" checked />
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text">
+              <strong>Numbers</strong>
+              <small>0–9</small>
+            </span>
+          </label>
+
+          <label class="toggle-option">
+            <input type="checkbox" id="opt-symbols" checked />
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text">
+              <strong>Symbols</strong>
+              <small>!@#$%&amp;*</small>
+            </span>
+          </label>
+
+          <label class="toggle-option">
+            <input type="checkbox" id="opt-exclude-ambiguous" />
+            <span class="toggle-box" aria-hidden="true"></span>
+            <span class="toggle-text">
+              <strong>No ambiguous</strong>
+              <small>O, 0, l, 1, I, |</small>
+            </span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Educational Reference (flat hairline-divided grid) -->
+    <section class="edu-section" aria-labelledby="education-heading">
+      <div class="section-header">
+        <h2 id="education-heading" class="section-title">Password Security Notes</h2>
+        <p class="panel-subtitle">Core principles aligned with NIST SP 800-63B and OWASP guidance.</p>
+      </div>
+
+      <div class="edu-grid">
+        <article class="edu-cell">
+          <h3>Variety Alone Isn't Security</h3>
+          <p>
+            <code>P@ssw0rd1!</code> checks uppercase, lowercase, digit, and symbol boxes yet gets cracked almost
+            instantly. Attackers test common substitutions (<code>@→a</code>, <code>0→o</code>, trailing <code>1!</code>)
+            long before trying random strings.
+          </p>
+        </article>
+
+        <article class="edu-cell">
+          <h3>Length Outperforms Complexity</h3>
+          <p>
+            Each extra unpredictable character multiplies guessing effort exponentially. A 16+ character random password
+            or a unique multi-word passphrase holds up far better than a short string stuffed with symbols.
+          </p>
+        </article>
+
+        <article class="edu-cell">
+          <h3>What Password Uniqueness Means</h3>
+          <p>
+            <strong>Uniqueness means never reusing the same password across accounts.</strong> Even a strong password
+            fails once leaked in a single breach if attackers can replay it across your email, banking, or work logins.
+          </p>
+        </article>
+
+        <article class="edu-cell">
+          <h3>Why Zero Password History</h3>
+          <p>
+            This tool stores <strong>no password history</strong> — no SQLite table, no logs, and no browser
+            <code>localStorage</code>. Real authentication services hash passwords with slow, salted KDFs
+            (<strong>Argon2id</strong>, <strong>scrypt</strong>, or <strong>bcrypt</strong>); for daily use, pair a
+            password manager with MFA or passkeys.
+          </p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p>Evaluations run strictly in memory on your local machine. Nothing is logged, saved, or sent externally.</p>
+      <p class="meta-mono">Python · Flask · secrets · {{ dictionary_size }} dictionary entries</p>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+</body>
+</html>
