@@ -2,8 +2,8 @@
 
 Security guarantees:
 - Uses `secrets.choice` and `secrets.randbelow` (OS CSPRNG) exclusively — never `random`.
-- Guarantees at least one character from every selected character class.
-- Shuffles with CSPRNG Fisher-Yates so mandatory characters have no predictable positions.
+- Uses uniform rejection sampling over the combined pool so every valid password
+  satisfying all selected character classes is equally likely (zero class or position bias).
 - Stateless: never logs or persists generated passwords.
 """
 
@@ -23,6 +23,7 @@ DIGIT_CHARS = string.digits
 SYMBOL_CHARS = "!@#$%^&*()-_=+[]{}|;:,.?/~"
 
 AMBIGUOUS_CHARS = frozenset("O0l1I|`'\";:,.")
+_MAX_REJECTION_ATTEMPTS = 512
 
 
 def _filter_pool(chars: str, exclude_ambiguous: bool) -> str:
@@ -47,7 +48,7 @@ def generate_password(
     include_symbols: bool = True,
     exclude_ambiguous: bool = False,
 ) -> dict[str, Any]:
-    """Generate a cryptographically random password satisfying all selected requirements."""
+    """Generate a uniformly random password satisfying all selected requirements."""
     if isinstance(length, bool) or not isinstance(length, int):
         raise ValueError("Password length must be an integer.")
     if length < MIN_GENERATED_LENGTH or length > MAX_GENERATED_LENGTH:
@@ -73,15 +74,25 @@ def generate_password(
             f"Password length must be at least {len(pools)} to include every selected character type."
         )
 
-    # Ensure every selected character class contributes at least one character
-    password_chars: list[str] = [secrets.choice(pool) for _, pool in pools]
+    pool_sets = [frozenset(pool) for _, pool in pools]
     combined_pool = "".join(pool for _, pool in pools)
 
-    remaining = length - len(password_chars)
-    password_chars.extend(secrets.choice(combined_pool) for _ in range(remaining))
+    # Uniform rejection sampling: every valid string in Σ^L with >=1 char per selected
+    # pool is drawn with exact equal probability (avoids over-representing smaller pools).
+    password = ""
+    for _ in range(_MAX_REJECTION_ATTEMPTS):
+        candidate = "".join(secrets.choice(combined_pool) for _ in range(length))
+        if all(any(ch in pool_set for ch in candidate) for pool_set in pool_sets):
+            password = candidate
+            break
 
-    _csprng_shuffle(password_chars)
-    password = "".join(password_chars)
+    # Cryptographically negligible fallback if rejection cap were ever hit
+    if not password:
+        password_chars = [secrets.choice(pool) for _, pool in pools]
+        remaining = length - len(password_chars)
+        password_chars.extend(secrets.choice(combined_pool) for _ in range(remaining))
+        _csprng_shuffle(password_chars)
+        password = "".join(password_chars)
 
     return {
         "password": password,

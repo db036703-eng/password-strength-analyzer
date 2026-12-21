@@ -319,6 +319,12 @@
         signal: activeAbortController.signal,
       });
 
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        showError(analyzerError, "Unexpected response format from the local analysis endpoint.");
+        return;
+      }
+
       const payload = await response.json();
       if (!response.ok) {
         showError(analyzerError, payload.error || "Unable to analyze password.");
@@ -402,6 +408,12 @@
         cache: "no-store",
       });
 
+      const contentType = response.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        showError(generatorError, "Unexpected response format from the local generator endpoint.");
+        return;
+      }
+
       const data = await response.json();
       if (!response.ok) {
         showError(generatorError, data.error || "Unable to generate password.");
@@ -475,6 +487,10 @@
 
   useGeneratedBtn.addEventListener("click", () => {
     if (!generatedOutput.value) return;
+    if (debounceTimer) {
+      window.clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
     passwordInput.value = generatedOutput.value;
     updateInputActionButtons();
     requestAnalysis(passwordInput.value);

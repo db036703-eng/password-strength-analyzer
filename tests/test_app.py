@@ -320,6 +320,111 @@ class FlaskRouteAndSecurityTests(unittest.TestCase):
         self.assertIn("error", resp_405.get_json())
 
 
+class SecurityAuditRegressionTests(unittest.TestCase):
+    """Regression tests for vulnerabilities and accuracy issues found during security audit."""
+
+    def setUp(self) -> None:
+        self.app = create_app({"TESTING": True})
+        self.client = self.app.test_client()
+
+    def test_deeply_nested_json_returns_400_not_500(self) -> None:
+        for depth in (500, 1500, 4000):
+            payload = "[" * depth + "]" * depth
+            resp = self.client.post("/api/analyze", data=payload, content_type="application/json")
+            self.assertEqual(resp.status_code, 400)
+
+    def test_nonstandard_json_constants_and_duplicate_keys_rejected(self) -> None:
+        for raw in (
+            '{"password": NaN}',
+            '{"password": Infinity}',
+            '{"password": "abc", "password": "password"}',
+        ):
+            resp = self.client.post("/api/analyze", data=raw, content_type="application/json")
+            self.assertEqual(resp.status_code, 400)
+
+        bad_utf8 = b'{"password": "\xff\xfe"}'
+        resp = self.client.post("/api/analyze", data=bad_utf8, content_type="application/json")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_control_and_invisible_characters_do_not_inflate_strength(self) -> None:
+        ctrl = analyze_password("\x01\x02\x03\x04\x05\x06\x07\x08\x0b\x0c\x0e\x0f\x10\x11\x12\x13")
+        self.assertEqual(ctrl["rating"], "Very Weak")
+        self.assertEqual(ctrl["effective_entropy_bits"], 0.0)
+        self.assertFalse(ctrl["checks"]["has_symbols"])
+
+        zwsp = analyze_password("\u200b" * 16)
+        self.assertEqual(zwsp["rating"], "Very Weak")
+        self.assertEqual(zwsp["effective_entropy_bits"], 0.0)
+
+        mixed_ctrl = analyze_password("k9#Vm2$qL7!pR4\x00x")
+        self.assertTrue(any(p["type"] == "Control / Invisible Characters" for p in mixed_ctrl["patterns"]))
+
+    def test_single_non_ascii_char_does_not_inflate_raw_entropy(self) -> None:
+        ascii_only = analyze_password("a" * 8 + "e" + "b" * 7)
+        with_accent = analyze_password("a" * 8 + "é" + "b" * 7)
+        self.assertLess(with_accent["raw_entropy_bits"] - ascii_only["raw_entropy_bits"], 10.0)
+
+    def test_unicode_reversed_and_spaced_common_passwords_detected(self) -> None:
+        for weak in ("pàssw0rd123", "drowssap", "p a s s w o r d"):
+            result = analyze_password(weak)
+            self.assertFalse(result["checks"]["not_common_password"], msg=f"Missed {weak}")
+            self.assertLessEqual(result["score"], 32, msg=f"Score too high for {weak}")
+
+    def test_periodic_cycle_keyboard_and_alpha_coverage_capped(self) -> None:
+        cycle = analyze_password("aB1!" * 256)
+        self.assertLessEqual(cycle["score"], 28)
+        self.assertLess(cycle["effective_entropy_bits"], 40.0)
+
+        kb = analyze_password("qwertyuiopasdfghjklzxcvbnm")
+        self.assertLessEqual(kb["score"], 24)
+        self.assertLess(kb["effective_entropy_bits"], 20.0)
+
+        alpha = analyze_password("zyxwvutsrqponmlkjihgfedcba")
+        self.assertLessEqual(alpha["score"], 24)
+        self.assertLess(alpha["effective_entropy_bits"], 20.0)
+
+    def test_hardened_security_headers_and_strict_csp(self) -> None:
+        resp = self.client.get("/")
+        csp = resp.headers.get("Content-Security-Policy", "")
+        self.assertIn("img-src 'self'", csp)
+        self.assertNotIn("data:", csp)
+        self.assertEqual(resp.headers.get("Cross-Origin-Opener-Policy"), "same-origin")
+        self.assertEqual(resp.headers.get("Cross-Origin-Resource-Policy"), "same-origin")
+        self.assertEqual(resp.headers.get("X-Permitted-Cross-Domain-Policies"), "none")
+        self.assertIn("no-store", resp.headers.get("Cache-Control", ""))
+
+    def test_generator_uniform_class_distribution(self) -> None:
+        # Check exact combined-pool share (10 digits / 88 total chars = 0.1136) at length=24,
+        # and verify position uniformity (no predictable slot bias) at length=8.
+        digit_total = 0
+        char_total = 0
+        for _ in range(2500):
+            pw = generate_password(length=24)["password"]
+            digit_total += sum(1 for c in pw if c in DIGIT_CHARS)
+            char_total += len(pw)
+        observed_24 = digit_total / char_total
+        expected_24 = 10 / 88
+        self.assertAlmostEqual(observed_24, expected_24, delta=0.015)
+
+        pos_counts = [0] * 8
+        for _ in range(4000):
+            pw = generate_password(length=8)["password"]
+            for idx, ch in enumerate(pw):
+                if ch in DIGIT_CHARS:
+                    pos_counts[idx] += 1
+        avg = sum(pos_counts) / 8
+        for count in pos_counts:
+            self.assertLess(abs(count - avg) / avg, 0.15)
+
+    def test_run_port_validation(self) -> None:
+        from run import _parse_port
+
+        self.assertEqual(_parse_port("5000"), 5000)
+        for bad in ("0", "-1", "70000", "abc"):
+            with self.assertRaises(SystemExit):
+                _parse_port(bad)
+
+
 class _CaptureLogs:
     """Minimal context manager capturing log records emitted during a request."""
 

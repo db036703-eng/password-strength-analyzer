@@ -5,6 +5,9 @@ All password processing happens strictly in memory without logging or persistenc
 
 from __future__ import annotations
 
+import json
+from typing import Any
+
 from flask import Blueprint, jsonify, render_template, request
 
 from app.analyzer import COMMON_PASSWORDS, MAX_PASSWORD_LENGTH, analyze_password
@@ -18,12 +21,36 @@ from app.generator import (
 bp = Blueprint("main", __name__)
 
 
-def _parse_json_object() -> tuple[dict | None, tuple | None]:
-    """Safely parse a JSON request body and verify it is a JSON object."""
+def _reject_nonstandard_constant(_token: str) -> Any:
+    """Reject NaN, Infinity, and -Infinity in JSON payloads."""
+    raise ValueError("Non-standard JSON constants are not permitted.")
+
+
+def _no_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject JSON objects with duplicate keys to prevent parser ambiguity."""
+    obj: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("Duplicate JSON keys are not permitted.")
+        obj[key] = value
+    return obj
+
+
+def _parse_json_object() -> tuple[dict[str, Any] | None, tuple | None]:
+    """Strictly parse a JSON request body and verify it is a flat, valid JSON object."""
     if not request.is_json:
         return None, (jsonify({"error": "Content-Type must be application/json."}), 415)
 
-    payload = request.get_json(silent=True)
+    try:
+        raw_text = request.get_data(cache=False, as_text=False).decode("utf-8")
+        payload = json.loads(
+            raw_text,
+            parse_constant=_reject_nonstandard_constant,
+            object_pairs_hook=_no_duplicate_keys,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError):
+        return None, (jsonify({"error": "Request body must be a valid JSON object."}), 400)
+
     if not isinstance(payload, dict):
         return None, (jsonify({"error": "Request body must be a valid JSON object."}), 400)
 
